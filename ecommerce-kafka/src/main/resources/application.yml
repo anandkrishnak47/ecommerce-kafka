@@ -1,0 +1,136 @@
+spring:
+  application:
+    name: ecommerce-kafka
+  datasource:
+    url: jdbc:h2:mem:ecommercedb;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+  h2:
+    console:
+      enabled: true         # access at http://localhost:8080/h2-console
+      path: /h2-console
+
+  kafka:
+    # -------------------------------------------------------
+    # Local dev broker (plain text, no SSL)
+    # In production this would be: broker1:9093,broker2:9093,broker3:9093
+    # -------------------------------------------------------
+    bootstrap-servers: localhost:9092
+
+    properties:
+      # Schema Registry URL (running in Docker)
+      schema.registry.url: http://localhost:8081
+
+    # -------------------------------------------------------
+    # PRODUCER CONFIG
+    # -------------------------------------------------------
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: io.confluent.kafka.serializers.KafkaAvroSerializer
+      acks: all
+      retries: 10
+      batch-size: 65536           # 64KB batch size
+      compression-type: lz4
+      properties:
+        linger.ms: 10             # wait 10ms to fill batch
+        delivery.timeout.ms: 120000
+        enable.idempotence: true  # exactly-once, no duplicates
+        max.in.flight.requests.per.connection: 5
+        buffer.memory: 67108864  # 64MB send buffer
+
+    # -------------------------------------------------------
+    # CONSUMER CONFIG
+    # -------------------------------------------------------
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: io.confluent.kafka.serializers.KafkaAvroDeserializer
+      group-id: ecommerce-order-processor
+      auto-offset-reset: earliest
+      enable-auto-commit: false   # we commit manually after processing
+      properties:
+        specific.avro.reader: true  # deserialize to generated Java class
+        fetch.min.bytes: 1048576    # 1MB min fetch
+        fetch.max.wait.ms: 500
+        max.poll.records: 500
+        isolation.level: read_committed
+
+    # -------------------------------------------------------
+    # KAFKA STREAMS CONFIG
+    # -------------------------------------------------------
+#    streams:
+#      application-id: ecommerce-streams-app
+#      properties:
+#        num.stream.threads: 2
+#        commit.interval.ms: 1000
+#        default.key.serde: org.apache.kafka.common.serialization.Serdes$StringSerde
+#        default.value.serde: org.apache.kafka.common.serialization.Serdes$StringSerde
+    streams:
+      application-id: ecommerce-streams-app
+      bootstrap-servers: localhost:9092
+      properties:
+        schema.registry.url: http://localhost:8081
+        num.stream.threads: 2
+        commit.interval.ms: 1000
+        default.key.serde: org.apache.kafka.common.serialization.Serdes$StringSerde
+        default.value.serde: org.apache.kafka.common.serialization.Serdes$StringSerde
+        processing.guarantee: at_least_once
+        auto.offset.reset: earliest
+
+# -------------------------------------------------------
+# TOPIC NAMES (one place to change if topic names change)
+# -------------------------------------------------------
+kafka:
+  topics:
+    orders: orders
+    inventory: inventory
+    recommendations: recommendations
+    fraud-alerts: fraud-alerts
+    analytics: analytics
+    dlq: dead-letter-queue
+
+# -------------------------------------------------------
+# ACTUATOR (health checks + prometheus metrics)
+# -------------------------------------------------------
+#management:
+#  endpoints:
+#    web:
+#      exposure:
+#        include: health,info,prometheus,metrics
+#  endpoint:
+#    health:
+#      show-details: always
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics,kafka
+  endpoint:
+    health:
+      show-details: always
+    prometheus:
+      enabled: true
+  metrics:
+    tags:
+      # These tags appear on every metric — useful for filtering in Grafana
+      application: ecommerce-kafka
+      environment: local
+    export:
+      prometheus:
+        enabled: true
+    # Enable detailed Kafka metrics
+    kafka:
+      consumer:
+        enabled: true
+      producer:
+        enabled: true
+      streams:
+        enabled: true
+
+server:
+  port: 8080

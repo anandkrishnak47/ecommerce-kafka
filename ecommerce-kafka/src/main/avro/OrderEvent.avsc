@@ -1,0 +1,82 @@
+{
+  "namespace": "com.ecommerce.avro",
+  "type": "record",
+  "name": "OrderEvent",
+  "doc": "Represents a customer order event flowing through the system",
+  "fields": [
+    {
+      "name": "orderId",
+      "type": "string",
+      "doc": "Unique order identifier (UUID)"
+    },
+    {
+      "name": "userId",
+      "type": "string",
+      "doc": "Customer who placed the order - used as Kafka partition key"
+    },
+    {
+      "name": "productId",
+      "type": "string",
+      "doc": "Product SKU"
+    },
+    {
+      "name": "quantity",
+      "type": "int",
+      "doc": "Number of units ordered"
+    },
+    {
+      "name": "price",
+      "type": "double",
+      "doc": "Unit price at time of order"
+    },
+    {
+      "name": "totalAmount",
+      "type": "double",
+      "doc": "quantity x price"
+    },
+    {
+      "name": "currency",
+      "type": "string",
+      "default": "USD"
+    },
+    {
+      "name": "orderStatus",
+      "type": {
+        "type": "enum",
+        "name": "OrderStatus",
+        "symbols": [
+          "PLACED",
+          "CONFIRMED",
+          "SHIPPED",
+          "DELIVERED",
+          "CANCELLED",
+          "FRAUD_SUSPECTED"
+        ]
+      },
+      "default": "PLACED"
+    },
+    {
+      "name": "timestamp",
+      "type": "long",
+      "doc": "Epoch milliseconds when the order was placed"
+    },
+    {
+      "name": "ipAddress",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "Client IP address - used for fraud detection"
+    },
+    {
+      "name": "paymentMethod",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "e.g. CREDIT_CARD, UPI, NET_BANKING"
+    },
+    {
+      "name": "discountAmount",
+      "type": ["null", "double"],
+      "default": null,
+      "doc": "SCHEMA EVOLUTION v2: Added later. null means no discount applied. Backward compatible because old consumers see null for this field."
+    }
+  ]
+}
